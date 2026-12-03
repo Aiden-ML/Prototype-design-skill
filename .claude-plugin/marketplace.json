@@ -1,0 +1,20 @@
+{
+  "name": "aiden-prototype-design-marketplace",
+  "owner": {
+    "name": "Aiden-ML",
+    "email": "0625zml@gmail.com"
+  },
+  "metadata": {
+    "description": "End-to-end AI product prototyping skill with Chinese CJK DESIGN.md, Google Stitch integration, interactive HTML fallback, and L1/L2/L3 eval harness.",
+    "version": "1.2.0"
+  },
+  "plugins": [
+    {
+      "name": "ai-prototype-studio",
+      "source": "./",
+      "description": "Research-first, spec-first, design-system-first AI product prototyping skill (Google Stitch + single-file interactive HTML).",
+      "version": "1.2.0",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "ai-prototype-studio",
+  "version": "1.2.0",
+  "description": "End-to-end AI product discovery, PRD boundary definition, IA & AI state modeling, Chinese-enhanced DESIGN.md, and dual-engine (Google Stitch / Interactive HTML) high-fidelity prototyping skill.",
+  "author": {
+    "name": "Aiden-ML",
+    "email": "0625zml@gmail.com"
+  },
+  "repository": "https://github.com/Aiden-ML/Prototype-design-skill",
+  "license": "MIT",
+  "skills": "./skills/"
+}

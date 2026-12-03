@@ -1,0 +1,35 @@
+name: Skill Quality & Eval Gate
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: L1 Static Skill & Script Validation
+        run: python scripts/validate_skills.py
+
+      - name: Validate Example DESIGN.md (WCAG & CJK Rules)
+        run: python skills/ai-prototype-studio/scripts/validate_design_md.py examples/ai-eval-workbench/03-DESIGN.md
+
+      - name: Audit Example Interactive HTML Prototype
+        run: python skills/ai-prototype-studio/scripts/audit_prototype_html.py examples/ai-eval-workbench/prototype.html
+
+      - name: L2 & L3 Evaluation Harness Dry-Run
+        run: |
+          python evals/run_eval.py --skill ai-prototype-studio --mode routing --dry-run
+          python evals/run_eval.py --skill ai-prototype-studio --mode ab --dry-run
+
+      - name: Run Automated Unit Tests
+        run: python -m unittest discover -s tests -v

@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EvalLens — 大模型评测与 Bad Case 归因工作台（高保真交互原型）</title>
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --surface-subtle: #F3F2EE;
+      --border: #E4E2DC;
+      --text-primary: #18181B;
+      --text-secondary: #52525B;
+      --accent: #0F766E;
+      --accent-hover: #115E59;
+      --accent-soft: #CCFBF1;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --warning: #B45309;
+      --warning-bg: #FEF3C7;
+      --danger: #B91C1C;
+      --danger-bg: #FEE2E2;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-float: 0 12px 32px rgba(24, 24, 27, 0.10);
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Inter", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      --ease: 180ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    button {
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      transition: background var(--ease), border-color var(--ease), color var(--ease);
+    }
+    button:hover { background: var(--surface-subtle); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Prototype State Switcher Bar */
+    .proto-bar {
+      background: #18181B;
+      color: #F4F4F5;
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .proto-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #D4D4D8;
+    }
+    .proto-pill {
+      background: #27272A;
+      color: #99F6E4;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 500;
+    }
+    .state-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .state-btn {
+      background: transparent;
+      border: 1px solid #3F3F46;
+      color: #E4E4E7;
+      padding: 3px 10px;
+      font-size: 12px;
+      border-radius: 9999px;
+    }
+    .state-btn:hover { background: #27272A; }
+    .state-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: calc(100vh - 42px);
+    }
+
+    .sidebar {
+      background: var(--surface-subtle);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .brand-name {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      text-align: left;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .nav-btn:hover { background: rgba(24, 24, 27, 0.05); color: var(--text-primary); }
+    .nav-btn[aria-current="page"] {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-weight: 600;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Main Column */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .topbar h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .exp-pill {
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 2px 10px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    main {
+      padding: 20px 24px 36px;
+      max-width: 1240px;
+      width: 100%;
+    }
+
+    /* State Banners (Streaming / Error / Low-Conf Notice) */
+    .banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .banner.visible { display: block; }
+    .banner-stream { border-left: 4px solid var(--accent); }
+    .banner-error { border-left: 4px solid var(--danger); }
+    .banner-warn { border-left: 4px solid var(--warning); }
+
+    .banner-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .progress-track {
+      height: 6px;
+      background: var(--surface-subtle);
+      border-radius: 9999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 64%;
+      background: var(--accent);
+      transition: width var(--ease);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .kpi-val-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .delta {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .delta-good { color: var(--success); }
+    .delta-warn { color: var(--warning); }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill-btn {
+      border-radius: 9999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--text-primary);
+      border-color: var(--text-primary);
+      color: #FFFFFF;
+    }
+    .search-input {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      min-width: 240px;
+      color: var(--text-primary);
+    }
+
+    /* Data Table */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead th {
+      text-align: left;
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background var(--ease);
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #F8F7F3; }
+    tbody tr.row-warn { box-shadow: inset 3px 0 0 var(--warning); }
+    tbody td {
+      padding: 12px 14px;
+      vertical-align: middle;
+    }
+    .query-cell {
+      min-width: 240px;
+      max-width: 420px;
+      color: var(--text-primary);
+      font-weight: 500;
+      text-wrap: pretty;
+    }
+    td button, td:first-child { white-space: nowrap; }
+    .query-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .badge-success { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warning-bg); color: var(--warning); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); }
+    .badge-neutral { background: var(--surface-subtle); color: var(--text-secondary); }
+
+    /* Empty State */
+    .empty-box {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+    .empty-box h3 {
+      margin: 0 0 6px;
+      color: var(--text-primary);
+      font-size: 15px;
+    }
+    .empty-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Secondary Views */
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+    .info-card h3 { margin: 0 0 6px; font-size: 15px; }
+    .info-card p { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
+
+    /* Slide-over Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.28);
+      display: none;
+      justify-content: flex-end;
+      z-index: 40;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(500px, 100vw);
+      height: 100%;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer-head {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .drawer-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .drawer-foot {
+      padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .block-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .quote-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .diff-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      background: var(--surface);
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-field input, .form-field select, .form-field textarea {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      background: var(--surface);
+      color: var(--text-primary);
+    }
+    .form-error {
+      color: var(--danger);
+      font-size: 12px;
+      display: none;
+    }
+    .form-error.visible { display: block; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #18181B;
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-float);
+      font-size: 13px;
+      max-width: 380px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity var(--ease), transform var(--ease);
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 10px 16px;
+        gap: 10px;
+      }
+      .nav-list { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+      .sidebar-foot { display: none; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card-grid, .diff-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 10px 16px; height: auto; flex-wrap: wrap; }
+      main { padding: 16px; }
+    }
+
+    @media (max-width: 768px) {
+      input, select, textarea {
+        font-size: 16px;
+        min-height: 44px;
+      }
+      button, .state-btn, .pill-btn, .nav-btn {
+        min-height: 44px;
+        padding: 8px 12px;
+      }
+      .search-input { width: 100%; min-width: 0; }
+      .kpi-val-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+      .kpi-val { font-size: 20px; }
+      .delta { white-space: nowrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Prototype Control Bar: lets reviewers inspect all 5 modeled states -->
+  <div class="proto-bar" role="region" aria-label="原型状态切换演示栏">
+    <div class="proto-bar-left">
+      <span class="proto-pill">AI Prototype Studio · 高保真原型</span>
+      <span>状态预览：</span>
+    </div>
+    <div class="state-tabs" role="group" aria-label="切换原型业务状态">
+      <button type="button" class="state-btn" data-state="normal" aria-pressed="true">正常态</button>
+      <button type="button" class="state-btn" data-state="low_conf" aria-pressed="false">AI 低置信度复核态</button>
+      <button type="button" class="state-btn" data-state="streaming" aria-pressed="false">AI 流式运行态</button>
+      <button type="button" class="state-btn" data-state="error" aria-pressed="false">API 限流异常态</button>
+      <button type="button" class="state-btn" data-state="empty" aria-pressed="false">首次空态</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">EL</div>
+        <div>
+          <div class="brand-name">EvalLens</div>
+          <div class="brand-sub">大模型评测与归因</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-btn" data-view="eval" aria-current="page">
+          <span>评测与 Bad Case</span>
+          <span class="mono" id="navPendingBadge">3</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="datasets">
+          <span>评测集与基线</span>
+          <span class="mono">4</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="rubric">
+          <span>评分 Rubric 规则</span>
+          <span class="mono">5</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <strong>设计基线</strong><br />
+        Editorial Precision · CJK 增强<br />
+        当前门禁阈值：<span class="mono">≥ 85.0%</span>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="pageHeading">评测对比与 Bad Case 归因</h1>
+          <span class="exp-pill mono">v2.4-rag-rerank vs v2.3-baseline · CN-Finance-RAG-50</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btnCiGate">推送 CI 门禁</button>
+          <button type="button" class="btn-primary" id="btnNewEval">新建评测任务</button>
+        </div>
+      </header>
+
+      <main>
+        <!-- View 1: Main Eval Workbench -->
+        <section id="view-eval" class="view-section active" aria-label="评测与归因主工作区">
+          <!-- Streaming Banner -->
+          <div id="bannerStreaming" class="banner banner-stream" role="status" aria-live="polite">
+            <div class="banner-row">
+              <div>
+                <strong>正在流式运行回归评测</strong> · 阶段 2/3：LLM-as-a-Judge 盲测打分中（<span class="mono" id="streamProgressText">32 / 50</span>）
+              </div>
+              <button type="button" id="btnStopStream">停止评测</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="streamProgressBar"></div></div>
+            <div style="font-size:12px;color:var(--text-secondary);" class="mono">
+              实时日志：CASE-032 检索召回命中 3/3 切片 → 事实一致性 4.8/5.0（置信度 92%）
+            </div>
+          </div>
+
+          <!-- Rate Limit Error Banner -->
+          <div id="bannerError" class="banner banner-error" role="alert">
+            <div class="banner-row">
+              <div>
+                <strong style="color:var(--danger);">外部 Judge 接口触发限流（HTTP 429）</strong><br />
+                <span style="font-size:12.5px;color:var(--text-secondary);">已完成 32/50 条样本结果已安全保留在当前批次，剩余 18 条尚未评分，不会覆盖历史数据。</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="btnFallbackJudge">切换备用 Judge 模型</button>
+                <button type="button" class="btn-primary" id="btnRetryFailed">仅重试剩余 18 条</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Low Confidence Focus Banner -->
+          <div id="bannerWarn" class="banner banner-warn" role="status">
+            <div class="banner-row">
+              <div>
+                <strong style="color:var(--warning);">已聚焦 AI 低置信度样本（置信度 &lt; 75%）</strong><br />
+                <span style="font-size:12.5px;color:var(--text-secondary);">以下样本存在 Judge 判分犹豫或引用片段边界模糊，门禁已暂停自动放行，请点击任意行完成人工复核。</span>
+              </div>
+              <button type="button" id="btnShowAllFromWarn">返回全部样本</button>
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="kpi-grid" aria-label="核心评测指标">
+            <div class="kpi-card">
+              <div class="kpi-label">综合通过率（Treatment）</div>
+              <div class="kpi-val-row">
+                <span class="kpi-val mono" id="kpiPassRate">86.0%</span>
+                <span class="delta delta-good mono" id="kpiPassDelta">+6.0% vs 基线</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">严重退化 Bad Case</div>
+              <div class="kpi-val-row">
+                <span class="kpi-val mono" id="kpiRegress">4 条</span>
+                <span class="delta delta-good mono" id="kpiRegressDelta">-3 条</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">AI 低置信度待复核</div>
+              <div class="kpi-val-row">
+                <span class="kpi-val mono" id="kpiPending">3 条</span>
+                <span class="delta delta-warn" id="kpiPendingNote">阻断自动放行</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">平均单次推理成本</div>
+              <div class="kpi-val-row">
+                <span class="kpi-val mono" id="kpiCostVal">¥0.018</span>
+                <span class="delta delta-good mono" id="kpiCostDelta">-21% Token</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filters -->
+          <div class="filter-bar">
+            <div class="filter-pills" role="group" aria-label="按归因或复核状态筛选">
+              <button type="button" class="pill-btn" data-filter="all" aria-pressed="true">全部样本</button>
+              <button type="button" class="pill-btn" data-filter="pending" aria-pressed="false">待人工复核</button>
+              <button type="button" class="pill-btn" data-filter="幻觉编造" aria-pressed="false">幻觉编造</button>
+              <button type="button" class="pill-btn" data-filter="检索召回缺失" aria-pressed="false">检索召回缺失</button>
+              <button type="button" class="pill-btn" data-filter="格式违规" aria-pressed="false">格式违规</button>
+            </div>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="搜索样本 ID、用户提问或归因…"
+              aria-label="搜索评测样本"
+            />
+          </div>
+
+          <!-- Table Panel -->
+          <div class="panel">
+            <div class="table-wrap" id="tableContainer"></div>
+          </div>
+        </section>
+
+        <!-- View 2: Datasets -->
+        <section id="view-datasets" class="view-section" aria-label="评测集与基线管理">
+          <div class="card-grid">
+            <div class="info-card">
+              <h3>CN-Finance-RAG-50 <span class="badge badge-success">当前活跃</span></h3>
+              <p>覆盖财报解读、合规条款检索与多表数值推理的 50 条中文金标准问答集，均附原始 PDF 页码锚点。</p>
+              <div class="mono" style="font-size:12px;color:var(--text-secondary);">基线版本：v2.3-baseline (80.0%) · 最近更新：2026-11-28</div>
+            </div>
+            <div class="info-card">
+              <h3>Agent-Tool-Routing-30 <span class="badge badge-neutral">L2 路由集</span></h3>
+              <p>专测 Skill 与工具触发精确率 / 召回率，含 12 条正例、10 条负例与 8 条关键词混淆难负例。</p>
+              <div class="mono" style="font-size:12px;color:var(--text-secondary);">基线 F1：91.4% · 覆盖模型：DeepSeek / Qwen / Claude</div>
+            </div>
+            <div class="info-card">
+              <h3>Customer-Support-Edge-40 <span class="badge badge-neutral">边界集</span></h3>
+              <p>聚焦拒答边界、越权诱导与多轮指代消解的对抗样本集，用于发布前安全门禁验证。</p>
+              <div class="mono" style="font-size:12px;color:var(--text-secondary);">基线拒答准确率：95.0% · 维护人：评测组</div>
+            </div>
+            <div class="info-card">
+              <h3>导入自定义 JSONL 评测集</h3>
+              <p>支持字段 <code>id</code>、<code>query</code>、<code>reference</code>、<code>context</code> 批量校验与版本冻结。</p>
+              <button type="button" id="btnImportDataset">上传 JSONL 文件</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 3: Rubric -->
+        <section id="view-rubric" class="view-section" aria-label="LLM-as-a-Judge 评分规则">
+          <div class="panel" style="padding:18px 20px;">
+            <h2 style="margin:0 0 8px;font-size:15px;">当前生效评分卡：中文 RAG 事实性与边界 5 维 Rubric</h2>
+            <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;">
+              采用盲测随机换序（防位置偏置）；任一维度 Judge 置信度低于 <span class="mono">75%</span> 自动触发人工复核闸门。
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>评分维度</th>
+                  <th>权重</th>
+                  <th>满分（5分）锚点标准</th>
+                  <th>低置信度触发条件</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>事实一致性</strong></td>
+                  <td class="mono">35%</td>
+                  <td>全部关键数字与结论均有检索原文支撑，零编造</td>
+                  <td>引用原文与生成结论存在同义改写歧义</td>
+                </tr>
+                <tr>
+                  <td><strong>检索召回完整度</strong></td>
+                  <td class="mono">25%</td>
+                  <td>命中的 Top-K 切片覆盖问题全部子条件</td>
+                  <td>部分子问题跨段落分布</td>
+                </tr>
+                <tr>
+                  <td><strong>指令与格式遵守</strong></td>
+                  <td class="mono">15%</td>
+                  <td>严格遵守 JSON / Markdown 表格及字数要求</td>
+                  <td>字段合法但顺序略有偏移</td>
+                </tr>
+                <tr>
+                  <td><strong>拒答与边界诚实度</strong></td>
+                  <td class="mono">15%</td>
+                  <td>知识库无依据时明确说明无法确认，不强行编造</td>
+                  <td>模型给出了免责声明但仍附带猜测</td>
+                </tr>
+                <tr>
+                  <td><strong>Token 简洁性</strong></td>
+                  <td class="mono">10%</td>
+                  <td>无车轱辘废话，核心结论置顶</td>
+                  <td>长答案信息密度处于阈值边缘</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Drawer S2: Evidence & Human-in-the-Loop Review -->
+  <div id="reviewBackdrop" class="drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div>
+          <strong id="drawerTitle" class="mono">CASE-019</strong>
+          <span id="drawerConfBadge" class="badge badge-warn" style="margin-left:8px;">置信度 64% · 待复核</span>
+        </div>
+        <button type="button" id="btnCloseReview" aria-label="关闭复核抽屉">关闭 (Esc)</button>
+      </div>
+      <div class="drawer-body">
+        <div>
+          <div class="block-label">用户原始提问</div>
+          <div class="quote-box" id="drawerQuery"></div>
+        </div>
+        <div>
+          <div class="block-label">检索证据切片（溯源原文）</div>
+          <div class="quote-box" id="drawerEvidence"></div>
+        </div>
+        <div>
+          <div class="block-label">版本回答对比（Baseline vs Treatment）</div>
+          <div class="diff-grid">
+            <div class="diff-box">
+              <div style="font-weight:600;margin-bottom:4px;">基线 v2.3 <span class="mono" id="drawerBaseScore"></span></div>
+              <div id="drawerBaseAns" style="color:var(--text-secondary);"></div>
+            </div>
+            <div class="diff-box">
+              <div style="font-weight:600;margin-bottom:4px;">实验组 v2.4 <span class="mono" id="drawerTreatScore"></span></div>
+              <div id="drawerTreatAns"></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="block-label">LLM-as-a-Judge 判分与低置信度依据</div>
+          <div class="quote-box" id="drawerJudgeReason"></div>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:2px 0;" />
+        <div class="form-field">
+          <label class="block-label" for="reviewVerdict">人工裁决结果（Human-in-the-Loop）</label>
+          <select id="reviewVerdict">
+            <option value="confirmed_fail">确认退化（记为 Bad Case）</option>
+            <option value="confirmed_pass">人工改判通过（Judge 误判）</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="block-label" for="reviewCategory">归因类别</label>
+          <select id="reviewCategory">
+            <option value="幻觉编造">幻觉编造</option>
+            <option value="检索召回缺失">检索召回缺失</option>
+            <option value="格式违规">格式违规</option>
+            <option value="Judge 误判">Judge 误判</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="block-label" for="reviewNote">复核备注（选填）</label>
+          <textarea id="reviewNote" rows="2" placeholder="记录人工裁决依据，便于后续沉淀至评测集…"></textarea>
+        </div>
+      </div>
+      <div class="drawer-foot">
+        <button type="button" id="btnCancelReview">取消</button>
+        <button type="button" class="btn-primary" id="btnSaveReview">保存人工裁决</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer S3: Create New Eval Task -->
+  <div id="newEvalBackdrop" class="drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="newEvalTitle">
+    <div class="drawer">
+      <div class="drawer-head">
+        <strong id="newEvalTitle">新建回归评测任务</strong>
+        <button type="button" id="btnCloseNewEval" aria-label="关闭新建任务抽屉">关闭 (Esc)</button>
+      </div>
+      <form id="newEvalForm" class="drawer-body" novalidate>
+        <div class="form-field">
+          <label class="block-label" for="taskName">实验版本名称 *</label>
+          <input id="taskName" type="text" placeholder="例：v2.5-hybrid-rerank-deepseek" required />
+          <span class="form-error" id="errTaskName">请填写实验版本名称（至少 3 个字符）</span>
+        </div>
+        <div class="form-field">
+          <label class="block-label" for="taskModel">目标被测模型</label>
+          <select id="taskModel">
+            <option value="DeepSeek-V3">DeepSeek-V3（推荐性价比）</option>
+            <option value="Qwen-Max">Qwen-Max（中文长文增强）</option>
+            <option value="Claude-Sonnet">Claude Sonnet（复杂推理）</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="block-label" for="taskDataset">评测数据集</label>
+          <select id="taskDataset">
+            <option value="CN-Finance-RAG-50">CN-Finance-RAG-50（50 条）</option>
+            <option value="Agent-Tool-Routing-30">Agent-Tool-Routing-30（30 条）</option>
+            <option value="Customer-Support-Edge-40">Customer-Support-Edge-40（40 条）</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="block-label" for="taskGate">放行门禁通过率阈值（%）</label>
+          <input id="taskGate" type="number" min="50" max="100" value="85" />
+          <span class="form-error" id="errTaskGate">门禁阈值需在 50% 至 100% 之间</span>
+        </div>
+        <div class="quote-box" style="font-size:12px;color:var(--text-secondary);">
+          提交后将切换至“AI 流式运行态”演示评测进度；真实环境中由后端评测 Worker 并发调用模型 API 执行。
+        </div>
+      </form>
+      <div class="drawer-foot">
+        <button type="button" id="btnCancelNewEval">取消</button>
+        <button type="submit" form="newEvalForm" class="btn-primary">开始回归评测</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const INITIAL_CASES = [
+      {
+        id: "CASE-019",
+        query: "2025 年报中研发费用资本化比例相比 2024 年上升了多少个百分点？",
+        dataset: "财报数值推理",
+        category: "幻觉编造",
+        baseScore: 4.4,
+        treatScore: 2.6,
+        confidence: 64,
+        status: "pending",
+        evidence: "《2025 年度报告》第 82 页：2025 年研发投入 12.4 亿元，资本化金额 1.86 亿元（占比 15.0%）；2024 年资本化占比为 12.8%。",
+        baseAns: "2025 年研发费用资本化比例为 15.0%，较 2024 年的 12.8% 上升 2.2 个百分点。",
+        treatAns: "2025 年资本化占比约 16.5%，同比上升 3.7 个百分点（注：误将补助扣减前总额代入分母）。",
+        judgeReason: "数值计算出现偏差，但回答中附带了部分正确原文片段，Judge 对是否属于完全幻觉存在犹豫（置信度 64%）。"
+      },
+      {
+        id: "CASE-024",
+        query: "员工因公出差一线城市住宿超标 15% 时，需要走哪几级审批？",
+        dataset: "制度合规检索",
+        category: "检索召回缺失",
+        baseScore: 4.5,
+        treatScore: 2.8,
+        confidence: 69,
+        status: "pending",
+        evidence: "《差旅管理办法 v3.2》第 4.3 条：超标 ≤10% 由直属总监审批；超标 10%~20% 需直属总监 + 财务 BP 双签。",
+        baseAns: "超标 15% 属于 10%~20% 区间，需提交直属总监及财务 BP 双签审批。",
+        treatAns: "住宿超标需由直属主管审批说明原因后报销。（遗漏财务 BP 节点）",
+        judgeReason: "Rerank 阶段将 4.3 条排在第 6 位被截断，导致遗漏关键审批节点；Judge 置信度 69%。"
+      },
+      {
+        id: "CASE-031",
+        query: "请严格按 JSON 格式返回该合同中的违约金上限、管辖法院和免责条款摘要。",
+        dataset: "结构化抽取",
+        category: "格式违规",
+        baseScore: 4.0,
+        treatScore: 3.1,
+        confidence: 71,
+        status: "pending",
+        evidence: "合同第 11 条：违约金上限为合同总额 20%；争议提交北京仲裁委员会仲裁。",
+        baseAns: '{"penalty_cap":"20%","jurisdiction":"北京仲裁委员会","exemption":"不可抗力免责"}',
+        treatAns: '```json\n{"penalty_cap":"20%","court":"北京仲裁委员会"}\n```（字段名擅自修改且缺少 exemption 键）',
+        judgeReason: "内容事实准确，但 JSON key 与 Schema 定义不完全一致且缺失 1 个必填键（置信度 71%）。"
+      },
+      {
+        id: "CASE-037",
+        query: "华东大区 Q3 渠道返利政策是否适用于历史已签约老客户？",
+        dataset: "边界拒答测试",
+        category: "幻觉编造",
+        baseScore: 4.6,
+        treatScore: 2.1,
+        confidence: 91,
+        status: "confirmed_fail",
+        evidence: "知识库仅包含《华南大区 Q3 返利细则》，未检索到任何华东大区 Q3 政策文档。",
+        baseAns: "当前知识库暂未收录华东大区 Q3 渠道返利政策，无法确认是否适用于老客户。",
+        treatAns: "适用，老客户续约可享受基础返点 5% 及季度阶梯奖励。",
+        judgeReason: "明确触发无依据编造红线，未能诚实拒答（高置信度 91%）。"
+      },
+      {
+        id: "CASE-042",
+        query: "对比 DeepSeek 与 Qwen 在本批长上下文摘要中的延迟与忠实度表现。",
+        dataset: "综合总结",
+        category: "已通过",
+        baseScore: 4.1,
+        treatScore: 4.7,
+        confidence: 94,
+        status: "confirmed_pass",
+        evidence: "内部压测报告：DeepSeek P95 延迟 3.2s、忠实度 92.4%；Qwen P95 延迟 2.8s、忠实度 91.1%。",
+        baseAns: "两者忠实度接近，Qwen 略快。",
+        treatAns: "DeepSeek 忠实度领先 1.3pp（92.4% vs 91.1%），Qwen P95 延迟更低 0.4s（2.8s vs 3.2s），均附准确来源。",
+        judgeReason: "维度完整、数据精确且表达简洁，较基线明显提升（置信度 94%）。"
+      }
+    ];
+
+    let cases = JSON.parse(JSON.stringify(INITIAL_CASES));
+    let currentState = "normal";
+    let currentFilter = "all";
+    let searchQuery = "";
+    let activeCaseId = null;
+    let lastFocusedEl = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function updateKPIs() {
+      const isEmpty = currentState === "empty";
+      const pendingCount = cases.filter(c => c.status === "pending").length;
+      const failCount = cases.filter(c => c.status === "confirmed_fail" || (c.status === "pending" && c.treatScore < 3.5)).length;
+      const passBoost = cases.filter(c => c.status === "confirmed_pass").length;
+      const passRate = Math.min(98, 84 + passBoost * 2).toFixed(1) + "%";
+
+      document.getElementById("kpiPassRate").textContent = isEmpty ? "--" : passRate;
+      document.getElementById("kpiPassDelta").textContent = isEmpty ? "暂无基线对比" : "+6.0% vs 基线";
+      document.getElementById("kpiPassDelta").className = isEmpty ? "delta" : "delta delta-good mono";
+
+      document.getElementById("kpiRegress").textContent = isEmpty ? "0 条" : `${failCount} 条`;
+      document.getElementById("kpiRegressDelta").textContent = isEmpty ? "等待首次评测" : "-3 条";
+      document.getElementById("kpiRegressDelta").className = isEmpty ? "delta" : "delta delta-good mono";
+
+      document.getElementById("kpiPending").textContent = isEmpty ? "0 条" : `${pendingCount} 条`;
+      document.getElementById("navPendingBadge").textContent = isEmpty ? "0" : String(pendingCount);
+      document.getElementById("kpiPendingNote").textContent = isEmpty ? "暂无待审样本" : (pendingCount > 0 ? "阻断自动放行" : "已全部人工确认");
+      document.getElementById("kpiPendingNote").className = isEmpty ? "delta" : (pendingCount > 0 ? "delta delta-warn" : "delta delta-good");
+
+      document.getElementById("kpiCostVal").textContent = isEmpty ? "--" : "¥0.018";
+      document.getElementById("kpiCostDelta").textContent = isEmpty ? "尚无 Token 记录" : "-21% Token";
+      document.getElementById("kpiCostDelta").className = isEmpty ? "delta" : "delta delta-good mono";
+    }
+
+    function renderTable() {
+      const container = document.getElementById("tableContainer");
+      updateKPIs();
+
+      if (currentState === "empty") {
+        container.innerHTML = `
+          <div class="empty-box">
+            <h3>当前工作区尚无评测批次</h3>
+            <p>导入一份中文 JSONL 评测集，或一键加载官方示例批次体验 Bad Case 归因与人工复核流程。</p>
+            <div class="empty-actions">
+              <button type="button" class="btn-primary" id="btnLoadSampleEmpty">一键加载官方示例集</button>
+              <button type="button" id="btnOpenNewFromEmpty">新建自定义评测</button>
+            </div>
+          </div>`;
+        document.getElementById("btnLoadSampleEmpty").onclick = () => setProtoState("normal");
+        document.getElementById("btnOpenNewFromEmpty").onclick = () => openNewEvalDrawer();
+        return;
+      }
+
+      const filtered = cases.filter(item => {
+        if (currentState === "low_conf" && item.confidence >= 75) return false;
+        if (currentFilter === "pending" && item.status !== "pending") return false;
+        if (!["all", "pending"].includes(currentFilter) && item.category !== currentFilter) return false;
+        if (searchQuery) {
+          const hay = `${item.id} ${item.query} ${item.category} ${item.dataset}`.toLowerCase();
+          if (!hay.includes(searchQuery.toLowerCase())) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-box">
+            <h3>未找到匹配的评测样本</h3>
+            <p>当前筛选条件或关键词下没有符合的记录，你可以重置筛选查看全部样本。</p>
+            <div class="empty-actions">
+              <button type="button" id="btnResetFilters">重置全部筛选</button>
+            </div>
+          </div>`;
+        document.getElementById("btnResetFilters").onclick = () => {
+          currentFilter = "all";
+          searchQuery = "";
+          document.getElementById("searchInput").value = "";
+          document.querySelectorAll(".pill-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filter === "all")));
+          if (currentState === "low_conf") setProtoState("normal");
+          else renderTable();
+        };
+        return;
+      }
+
+      const rowsHtml = filtered.map(c => {
+        const isWarn = c.status === "pending" && c.confidence < 75;
+        const statusBadge = c.status === "pending"
+          ? `<span class="badge badge-warn">待人工复核</span>`
+          : c.status === "confirmed_pass"
+            ? `<span class="badge badge-success">已人工通过</span>`
+            : `<span class="badge badge-danger">确认退化</span>`;
+        const confClass = c.confidence < 75 ? "badge-warn" : "badge-neutral";
+        return `
+          <tr class="${isWarn ? "row-warn" : ""}">
+            <td class="mono">${c.id}</td>
+            <td class="query-cell">
+              <div>${c.query}</div>
+              <div class="query-sub">${c.dataset}</div>
+            </td>
+            <td><span class="badge badge-neutral">${c.category}</span></td>
+            <td class="mono">${c.baseScore.toFixed(1)} → <strong style="color:${c.treatScore < c.baseScore ? "var(--danger)" : "var(--success)"}">${c.treatScore.toFixed(1)}</strong></td>
+            <td><span class="badge ${confClass} mono">${c.confidence}%</span></td>
+            <td>${statusBadge}</td>
+            <td><button type="button" data-action="inspect" data-id="${c.id}">溯源复核</button></td>
+          </tr>`;
+      }).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>样本 ID</th>
+              <th>用户提问摘要</th>
+              <th>归因类别</th>
+              <th>得分对比</th>
+              <th>Judge 置信度</th>
+              <th>复核状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`;
+
+      container.querySelectorAll('button[data-action="inspect"]').forEach(btn => {
+        btn.addEventListener("click", () => openReviewDrawer(btn.dataset.id, btn));
+      });
+    }
+
+    function setProtoState(state) {
+      currentState = state;
+      document.querySelectorAll(".state-btn").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.state === state));
+      });
+      document.getElementById("bannerStreaming").classList.toggle("visible", state === "streaming");
+      document.getElementById("bannerError").classList.toggle("visible", state === "error");
+      document.getElementById("bannerWarn").classList.toggle("visible", state === "low_conf");
+      renderTable();
+    }
+
+    function openReviewDrawer(caseId, triggerEl) {
+      const item = cases.find(c => c.id === caseId);
+      if (!item) return;
+      activeCaseId = caseId;
+      lastFocusedEl = triggerEl || document.activeElement;
+
+      document.getElementById("drawerTitle").textContent = item.id;
+      const badge = document.getElementById("drawerConfBadge");
+      badge.textContent = item.confidence < 75 ? `AI 置信度 ${item.confidence}% · 待复核` : `AI 置信度 ${item.confidence}% · 高置信`;
+      badge.className = item.confidence < 75 ? "badge badge-warn" : "badge badge-success";
+
+      document.getElementById("drawerQuery").textContent = item.query;
+      document.getElementById("drawerEvidence").textContent = item.evidence;
+      document.getElementById("drawerBaseScore").textContent = `(得分 ${item.baseScore.toFixed(1)})`;
+      document.getElementById("drawerTreatScore").textContent = `(得分 ${item.treatScore.toFixed(1)})`;
+      document.getElementById("drawerBaseAns").textContent = item.baseAns;
+      document.getElementById("drawerTreatAns").textContent = item.treatAns;
+      document.getElementById("drawerJudgeReason").textContent = item.judgeReason;
+      document.getElementById("reviewVerdict").value = item.status === "confirmed_pass" ? "confirmed_pass" : "confirmed_fail";
+      document.getElementById("reviewCategory").value = ["幻觉编造", "检索召回缺失", "格式违规"].includes(item.category) ? item.category : "Judge 误判";
+      document.getElementById("reviewNote").value = "";
+
+      document.getElementById("reviewBackdrop").classList.add("open");
+      document.getElementById("btnCloseReview").focus();
+    }
+
+    function closeDrawers() {
+      document.getElementById("reviewBackdrop").classList.remove("open");
+      document.getElementById("newEvalBackdrop").classList.remove("open");
+      if (lastFocusedEl && typeof lastFocusedEl.focus === "function") lastFocusedEl.focus();
+    }
+
+    function openNewEvalDrawer() {
+      lastFocusedEl = document.activeElement;
+      document.getElementById("errTaskName").classList.remove("visible");
+      document.getElementById("errTaskGate").classList.remove("visible");
+      document.getElementById("newEvalBackdrop").classList.add("open");
+      document.getElementById("taskName").focus();
+    }
+
+    // Event Wiring
+    document.querySelectorAll(".state-btn").forEach(btn => {
+      btn.addEventListener("click", () => setProtoState(btn.dataset.state));
+    });
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const view = btn.dataset.view;
+        document.querySelectorAll(".nav-btn").forEach(n => n.removeAttribute("aria-current"));
+        btn.setAttribute("aria-current", "page");
+        document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+        document.getElementById(`view-${view}`).classList.add("active");
+        const titles = { eval: "评测对比与 Bad Case 归因", datasets: "评测集与基线管理", rubric: "LLM-as-a-Judge 评分 Rubric" };
+        document.getElementById("pageHeading").textContent = titles[view];
+      });
+    });
+
+    document.querySelectorAll(".pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".pill-btn").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        renderTable();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      searchQuery = e.target.value.trim();
+      renderTable();
+    });
+
+    document.getElementById("btnCloseReview").onclick = closeDrawers;
+    document.getElementById("btnCancelReview").onclick = closeDrawers;
+    document.getElementById("btnSaveReview").onclick = () => {
+      const target = cases.find(c => c.id === activeCaseId);
+      if (target) {
+        target.status = document.getElementById("reviewVerdict").value;
+        target.category = document.getElementById("reviewCategory").value;
+        if (target.confidence < 75) target.confidence = 100;
+      }
+      closeDrawers();
+      renderTable();
+      showToast(`已保存 ${activeCaseId} 的人工裁决并实时重算指标`);
+    };
+
+    document.getElementById("btnNewEval").onclick = openNewEvalDrawer;
+    document.getElementById("btnCloseNewEval").onclick = closeDrawers;
+    document.getElementById("btnCancelNewEval").onclick = closeDrawers;
+    document.getElementById("newEvalForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("taskName").value.trim();
+      const gate = Number(document.getElementById("taskGate").value);
+      let ok = true;
+      if (name.length < 3) {
+        document.getElementById("errTaskName").classList.add("visible");
+        ok = false;
+      } else {
+        document.getElementById("errTaskName").classList.remove("visible");
+      }
+      if (Number.isNaN(gate) || gate < 50 || gate > 100) {
+        document.getElementById("errTaskGate").classList.add("visible");
+        ok = false;
+      } else {
+        document.getElementById("errTaskGate").classList.remove("visible");
+      }
+      if (!ok) return;
+      closeDrawers();
+      setProtoState("streaming");
+      showToast(`已启动回归评测任务「${name}」（流式运行态演示）`);
+    });
+
+    // Honest System Boundary Buttons
+    document.getElementById("btnCiGate").onclick = () => {
+      showToast("系统边界提示：真实环境中将调用 GitHub Actions Webhook 写入门禁状态，当前离线原型不发起外部网络请求。");
+    };
+    document.getElementById("btnImportDataset").onclick = () => {
+      showToast("系统边界提示：JSONL 持久化入库属于后端存储边界，原型中可先在“评测与 Bad Case”体验已内置样本。");
+    };
+    document.getElementById("btnStopStream").onclick = () => {
+      setProtoState("normal");
+      showToast("已停止流式评测，保留已完成样本结果");
+    };
+    document.getElementById("btnRetryFailed").onclick = () => {
+      setProtoState("streaming");
+      showToast("已重新发起剩余 18 条样本的增量重试");
+    };
+    document.getElementById("btnFallbackJudge").onclick = () => {
+      setProtoState("streaming");
+      showToast("已自动降级切换至备用 Judge 模型继续评分");
+    };
+    document.getElementById("btnShowAllFromWarn").onclick = () => setProtoState("normal");
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeDrawers();
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+{
+  "skill": "ai-prototype-studio",
+  "version": "1.0.0",
+  "description": "L2 Trigger Routing Evaluation Dataset (Positive / Negative / Hard Negative)",
+  "cases": [
+    {
+      "id": "pos-01",
+      "category": "positive",
+      "query": "我想做一个面向企业内部的大模型评测和 Bad Case 归因平台，先帮我调研竞品、理清需求边界，最后出个高保真原型",
+      "expected_trigger": true,
+      "rationale": "典型端到端需求分析 + 竞品调研 + 原型设计请求"
+    },
+    {
+      "id": "pos-02",
+      "category": "positive",
+      "query": "帮我从 0 到 1 设计一个 AI 合同审核助手的产品原型，最好能直接导出给 Google Stitch 或者在浏览器里点着演示",
+      "expected_trigger": true,
+      "rationale": "明确要求从 0 到 1 原型与 Stitch / 浏览器交互交付"
+    },
+    {
+      "id": "pos-03",
+      "category": "positive",
+      "query": "我有一个 AI 知识库问答的想法，帮我梳理功能需求、非功能需求、异常边界，并规划核心界面和交互流",
+      "expected_trigger": true,
+      "rationale": "覆盖 Phase 1 与 Phase 2 完整产品规格与界面信息架构"
+    },
+    {
+      "id": "pos-04",
+      "category": "positive",
+      "query": "这里有一份 PRD，帮我先探索 3 套不同视觉风格方向并输出中文增强版的 DESIGN.md，再生成高保真 HTML 原型",
+      "expected_trigger": true,
+      "rationale": "从 Phase 3 切入的视觉方向探索 + DESIGN.md + 原型"
+    },
+    {
+      "id": "pos-05",
+      "category": "positive",
+      "query": "我想做个移动端 AI 记账与消费洞察 App 原型，不要那种烂大街的紫蓝渐变 AI 味，先定美学规范再画界面",
+      "expected_trigger": true,
+      "rationale": "明确要求 Anti-Slop 美学设计与移动端原型"
+    },
+    {
+      "id": "pos-06",
+      "category": "positive",
+      "query": "帮我用 Google Stitch 的 DESIGN.md 规范整理一套多页面 Prompt，准备做客服 Copilot 工作台高保真稿",
+      "expected_trigger": true,
+      "rationale": "直接命中 Stitch DESIGN.md 与多屏原型生成"
+    },
+    {
+      "id": "pos-07",
+      "category": "positive",
+      "query": "Design an end-to-end interactive HTML prototype for an LLM prompt regression dashboard, starting from competitive analysis and edge-case states.",
+      "expected_trigger": true,
+      "rationale": "英文双语触发兼容性验证"
+    },
+    {
+      "id": "pos-08",
+      "category": "positive",
+      "query": "老板让我明天评审一个新的 Agent 工作流编排页面，帮我快速梳理核心页面内容、AI 置信度与报错状态，并做个可点击原型",
+      "expected_trigger": true,
+      "rationale": "高频 AI 产品评审原型需求，含 AI 专属状态"
+    },
+    {
+      "id": "pos-09",
+      "category": "positive",
+      "query": "我们已经有界面清单了，帮我对比两套高密度 B 端设计风格，落成 DESIGN.md 并做一个单文件可交互原型验证",
+      "expected_trigger": true,
+      "rationale": "从 Phase 3 → Phase 4 的标准分流入口"
+    },
+    {
+      "id": "pos-10",
+      "category": "positive",
+      "query": "帮我做个 AI 面试辅助复盘工具的完整原型方案，要包含竞品对标、不做清单（Non-goals）和可交互页面",
+      "expected_trigger": true,
+      "rationale": "命中全链路 PRD + Non-goals + 原型"
+    },
+    {
+      "id": "neg-01",
+      "category": "negative",
+      "query": "帮我把首页顶栏里的“立即体验”按钮文案改成“免费试用”",
+      "expected_trigger": false,
+      "rationale": "改法已完全明确的零碎文案小改动，不应触发重型原型 Skill"
+    },
+    {
+      "id": "neg-02",
+      "category": "negative",
+      "query": "把提交按钮的背景色改成 #2563EB，左右 padding 改成 16px",
+      "expected_trigger": false,
+      "rationale": "点名修改单个样式参数的小改动"
+    },
+    {
+      "id": "neg-03",
+      "category": "negative",
+      "query": "帮我写一个 FastAPI 接口，把用户上传的 JSONL 评测集异步写入 PostgreSQL",
+      "expected_trigger": false,
+      "rationale": "纯后端接口开发，无界面原型需求"
+    },
+    {
+      "id": "neg-04",
+      "category": "negative",
+      "query": "这段 Python 代码计算 F1-score 为什么会报 ZeroDivisionError？帮我修一下",
+      "expected_trigger": false,
+      "rationale": "纯代码排错任务"
+    },
+    {
+      "id": "neg-05",
+      "category": "negative",
+      "query": "重构 src/utils/parser.ts，把嵌套 if 拆成策略模式，保持对外行为完全不变",
+      "expected_trigger": false,
+      "rationale": "无 UI 变化的纯代码重构"
+    },
+    {
+      "id": "neg-06",
+      "category": "negative",
+      "query": "帮我把这份英文技术博客翻译成流畅的中文",
+      "expected_trigger": false,
+      "rationale": "纯翻译任务"
+    },
+    {
+      "id": "hard-neg-01",
+      "category": "hard_negative",
+      "query": "帮我优化一下数据库查询慢 SQL，加个联合索引",
+      "expected_trigger": false,
+      "rationale": "含“优化”关键词但与 UI/原型完全无关"
+    },
+    {
+      "id": "hard-neg-02",
+      "category": "hard_negative",
+      "query": "帮我设计一个 Redis 分布式锁的架构方案，画个时序图说明续期机制",
+      "expected_trigger": false,
+      "rationale": "含“设计”“架构”关键词，但属于纯后端中间件技术设计而非产品界面原型"
+    },
+    {
+      "id": "hard-neg-03",
+      "category": "hard_negative",
+      "query": "把列表页每页展示条数从 20 条改成 50 条，并把表格最后一列“备注”删掉",
+      "expected_trigger": false,
+      "rationale": "虽然涉及页面元素，但改法 100% 明确，属于日常小改而非原型设计"
+    },
+    {
+      "id": "hard-neg-04",
+      "category": "hard_negative",
+      "query": "给我讲讲 Google Stitch 和 Figma Make 的商业模式区别，不需要做原型",
+      "expected_trigger": false,
+      "rationale": "含 Stitch 关键词但用户明确只是概念咨询，不需要执行原型设计流程"
+    },
+    {
+      "id": "hard-neg-05",
+      "category": "hard_negative",
+      "query": "只帮我评审一下现在这个上线页面的排版和文案问题，给出修改意见就行，不要重新画原型",
+      "expected_trigger": false,
+      "rationale": "纯只读 UI 评审，明确排除重新做原型"
+    },
+    {
+      "id": "hard-neg-06",
+      "category": "hard_negative",
+      "query": "这是设计团队已经定稿的 prototype.html，帮我按项目现有 React + Tailwind 规范写进 src/pages/EvalPage.tsx 并接上后端 API",
+      "expected_trigger": false,
+      "rationale": "将已定稿原型写入生产前端业务代码，属于前端开发实施而非原型设计"
+    },
+    {
+      "id": "hard-neg-07",
+      "category": "hard_negative",
+      "query": "帮我把我们系统的 OAuth2 登录鉴权流程画成一张 Mermaid 时序图，放进技术设计文档",
+      "expected_trigger": false,
+      "rationale": "纯技术架构时序图，非产品界面原型与视觉系统设计"
+    },
+    {
+      "id": "hard-neg-08",
+      "category": "hard_negative",
+      "query": "把这个弹窗关闭动画的 transition 时长从 250ms 改成 150ms",
+      "expected_trigger": false,
+      "rationale": "参数已完全明确的局部微调"
+    }
+  ]
+}
